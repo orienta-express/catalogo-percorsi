@@ -149,10 +149,12 @@ footer.site{text-align:center;color:var(--mut);font-size:12px;padding:20px}
   <div class="box">
     <h3 class="sec">Dati progetto scuola</h3>
     <div class="grid2">
-      <label class="f">Istituto<input id="f_ist" value="I.C. di Fiuggi"></label>
+      <label class="f">Istituto *<input id="f_ist" value="I.C. di Fiuggi"></label>
       <label class="f">Codice meccanografico<input id="f_cod" placeholder="es. FRIC00000X"></label>
       <label class="f">Referente<input id="f_ref" placeholder="es. DS Nome Cognome"></label>
       <label class="f">Regione / Provincia<input id="f_reg" value="Lazio / FR"></label>
+      <label class="f">Email referente *<input id="f_mail" type="email" placeholder="nome@scuola.edu.it"></label>
+      <label class="f">Telefono<input id="f_tel" placeholder="facoltativo"></label>
       <label class="f">Data preventivo<input id="f_data" type="date"></label>
       <label class="f">Validità (giorni)<input id="f_val" type="number" min="1" value="30"></label>
     </div>
@@ -176,9 +178,10 @@ footer.site{text-align:center;color:var(--mut);font-size:12px;padding:20px}
       <p class="small" style="margin:8px 0 0">Il tutor è di norma interno all'istituto; la gestione è calcolata almeno al 90% (il restante 10% resta alla scuola).</p>
     </div>
     <div class="warn" id="warn">Seleziona almeno un modulo per generare il preventivo.</div>
+    <div class="warn" id="warn2">Per scaricare il preventivo inserisci il nome dell'istituto e l'email del referente.</div>
     <button class="btn p" id="b_pdf">Scarica il preventivo in PDF</button>
     <button class="btn s" id="b_all">Mostra / nascondi tutte le schede</button>
-    <p class="small" style="margin-top:10px">Nella finestra di stampa scegli «Salva come PDF». Il PDF contiene preventivo, note e schede dettagliate delle proposte selezionate.</p>
+    <p class="small" style="margin-top:10px">Scaricando il preventivo, i dati inseriti vengono inviati a Oltre per poterti ricontattare. Nella finestra di stampa scegli «Salva come PDF». Il PDF contiene preventivo, note e schede dettagliate delle proposte selezionate.</p>
   </div>
 </aside>
 </div></main>
@@ -190,6 +193,16 @@ footer.site{text-align:center;color:var(--mut);font-size:12px;padding:20px}
 
 <script>
 const UCS={esp:70,tut:30,gest:5.10,mensa:7};
+const GFORM={url:"https://docs.google.com/forms/d/e/1FAIpQLSfZIN4SWo8YbhtUDQFyBN_w0GrEX0PV5sQpF6yH2CjJ_4E_BQ/formResponse",
+ e:{school:"entry.758000891",city:"entry.851115140",name:"entry.960101166",role:"entry.1105487215",email:"entry.838147769",phone:"entry.1540518127",dm:"entry.792514686",gr:"entry.1495330897",title:"entry.2021977327",courses:"entry.1248196834",hours:"entry.1902666989",note:"entry.1656487584"}};
+function notify(){
+ const C=calc(), v=id=>($(id).value||"").trim();
+ const lines=C.rows.filter(r=>r.n).map(r=>`${r.p.title}: ${r.n} ${r.n>1?"moduli":"modulo"} x ${r.pa} partecipanti = ${eur(r.tot)}`).join("\n");
+ const note=`Totale preventivo: ${eur(C.T.tot)}\nFormazione${C.tutor?" e tutor":""}: ${eur(C.T.form)}\nGestione (${Math.round(C.g*100)}%): ${eur(C.T.gest)}\nMensa: ${C.mensa?eur(C.T.men)+" ("+C.mgg+" giorni)":"no"}\nTutor nel preventivo: ${C.tutor?"sì":"no"}\nData preventivo: ${v("#f_data")} · validità ${v("#f_val")} giorni`;
+ const d={school:v("#f_ist")+(v("#f_cod")?" ("+v("#f_cod")+")":""),city:v("#f_reg"),name:v("#f_ref"),role:"Preventivo scaricato dal configuratore",email:v("#f_mail"),phone:v("#f_tel"),dm:"Piano Estate 2026",gr:"Secondaria di I grado",title:"PREVENTIVO · Estate in movimento (Fiuggi)",courses:lines,hours:String(C.T.n*30)+" ore ("+C.T.n+" moduli, "+C.T.pa+" partecipanti)",note};
+ const fd=new URLSearchParams(); for(const k in d) fd.append(GFORM.e[k],d[k]);
+ try{fetch(GFORM.url,{method:"POST",mode:"no-cors",body:fd}).catch(()=>{});}catch(e){}
+}
 const P=[
 {id:"play",c:"#3D7A85",kick:"Proposta 1 · Progettazione e gioco",title:"Il nostro Playground",sub:"Progettiamo e costruiamo un parco giochi a tema, poi lo inauguriamo davvero.",
  icon:'<path d="M4 20h16"/><path d="M6 20V9l6-5 6 5v11"/><path d="M9 20v-5h6v5"/><circle cx="12" cy="10" r="1.6"/>',
@@ -357,7 +370,10 @@ document.addEventListener("click",e=>{
   document.querySelector(`input[data-f="${f}"][data-id="${id}"]`).value=st[id][f]; update();}
  if(b.dataset.t){const el=$("#pp_"+b.dataset.t); el.classList.toggle("open");}
  if(b.id==="b_all"){const all=[...document.querySelectorAll(".prop")];const open=all.some(x=>!x.classList.contains("open"));all.forEach(x=>x.classList.toggle("open",open));}
- if(b.id==="b_pdf"){if(!calc().T.n){$("#warn").style.display="block";return;} const sy=window.scrollY; buildPrint(); window.scrollTo(0,0); window.__sy=sy; Promise.all([...document.querySelectorAll("#print img")].map(i=>i.decode?i.decode().catch(()=>{}):0)).then(()=>setTimeout(()=>window.print(),200));}
+ if(b.id==="b_pdf"){if(!calc().T.n){$("#warn").style.display="block";return;}
+  const okData=$("#f_ist").value.trim()&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("#f_mail").value.trim());
+  $("#warn2").style.display=okData?"none":"block"; if(!okData){$("#f_mail").focus();return;}
+  notify(); const sy=window.scrollY; buildPrint(); window.scrollTo(0,0); window.__sy=sy; Promise.all([...document.querySelectorAll("#print img")].map(i=>i.decode?i.decode().catch(()=>{}):0)).then(()=>setTimeout(()=>window.print(),200));}
 });
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset.f){t.value=st[t.dataset.id][t.dataset.f];}});
 document.addEventListener("input",e=>{
